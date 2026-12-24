@@ -8,7 +8,8 @@ const fail = (message) => {
 };
 
 if (catalogue.schemaVersion !== 1) fail("schemaVersion doit valoir 1");
-if (!Array.isArray(catalogue.models) || catalogue.models.length === 0) fail("aucun modèle");
+// Une liste vide est permise : ce morph n'a aucun modèle vérifié à proposer.
+if (!Array.isArray(catalogue.models)) fail("models doit être une liste");
 if (!Array.isArray(catalogue.categories) || catalogue.categories.length === 0) fail("aucune catégorie");
 
 const required = [

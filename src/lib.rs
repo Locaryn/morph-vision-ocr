@@ -170,7 +170,7 @@ pub async fn ocr_extract_text(req: OcrRequest) -> Result<OcrResult, String> {
 
     // Le format TSV porte une confiance par mot ; le mode texte n'en donne
     // aucune, et il faudrait alors en inventer une.
-    let sortie = tokio::process::Command::new(resolve_program("tesseract"))
+    let sortie = tesseract()
         .arg(chemin.as_os_str())
         .arg("stdout")
         .arg("-l")
@@ -243,12 +243,32 @@ pub fn tesseract_present() -> bool {
     program_exists("tesseract")
 }
 
+/// Pas de fenêtre de console qui clignote sous Windows, même lancé d'un
+/// serveur qui n'a pas de console à prêter.
+fn hide_console(command: &mut std::process::Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(not(windows))]
+    let _ = command;
+}
+
+/// La commande tesseract, sans fenêtre.
+fn tesseract() -> tokio::process::Command {
+    let mut command = std::process::Command::new(resolve_program("tesseract"));
+    hide_console(&mut command);
+    tokio::process::Command::from(command)
+}
+
 /// Les langues que tesseract sait lire sur cette machine.
 pub async fn ocr_languages() -> Result<Vec<String>, String> {
     if !tesseract_present() {
         return Err(TESSERACT_ABSENT.into());
     }
-    let out = tokio::process::Command::new(resolve_program("tesseract"))
+    let out = tesseract()
         .arg("--list-langs")
         .stdin(std::process::Stdio::null())
         .output()
